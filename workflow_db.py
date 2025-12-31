@@ -791,6 +791,50 @@ class WorkflowDatabase:
         conn.close()
         return results, total
 
+    def get_integration_stats(self) -> List[Dict[str, Any]]:
+        """Get detailed statistics for all integrations used across workflows."""
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+
+        # Get all integrations from all workflows
+        cursor = conn.execute(
+            "SELECT integrations FROM workflows WHERE integrations != '[]'"
+        )
+
+        # Count occurrences of each integration
+        integration_counts = {}
+        for row in cursor.fetchall():
+            integrations = json.loads(row["integrations"])
+            for integration in integrations:
+                integration_counts[integration] = (
+                    integration_counts.get(integration, 0) + 1
+                )
+
+        conn.close()
+
+        # Get service categories to map integrations to categories
+        categories = self.get_service_categories()
+        integration_to_category = {}
+        for category_name, services in categories.items():
+            for service in services:
+                integration_to_category[service] = category_name
+
+        # Build result list with integration stats
+        result = []
+        for integration, count in integration_counts.items():
+            result.append(
+                {
+                    "name": integration,
+                    "count": count,
+                    "category": integration_to_category.get(integration, "other"),
+                }
+            )
+
+        # Sort by count (descending) then by name
+        result.sort(key=lambda x: (-x["count"], x["name"]))
+
+        return result
+
 
 def main():
     """Command-line interface for workflow database."""

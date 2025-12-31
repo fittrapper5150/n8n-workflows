@@ -615,11 +615,14 @@ async def reindex_workflows(
 
 @app.get("/api/integrations")
 async def get_integrations():
-    """Get list of all unique integrations."""
+    """Get list of all unique integrations with detailed statistics."""
     try:
-        stats = db.get_stats()
-        # For now, return basic info. Could be enhanced to return detailed integration stats
-        return {"integrations": [], "count": stats["unique_integrations"]}
+        integration_stats = db.get_integration_stats()
+        return {
+            "integrations": integration_stats,
+            "count": len(integration_stats),
+            "total_workflows": sum(stat["count"] for stat in integration_stats),
+        }
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error fetching integrations: {str(e)}"
